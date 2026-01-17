@@ -1,7 +1,21 @@
 import type { TextItem, FeatureSet } from "lib/parse-resume-from-pdf/types";
 
-const isTextItemBold = (fontName: string) =>
-  fontName.toLowerCase().includes("bold");
+const isTextItemBold = (fontName: string) => {
+  const normalized = fontName?.toLowerCase() ?? "";
+  if (!normalized) return false;
+  const tokens = [
+    "bold",
+    "semibold",
+    "demibold",
+    "demi",
+    "extrabold",
+    "ultrabold",
+    "black",
+    "heavy",
+  ];
+  if (tokens.some((token) => normalized.includes(token))) return true;
+  return /(^|[^a-z])bd([^a-z]|$)/.test(normalized);
+};
 export const isBold = (item: TextItem) => isTextItemBold(item.fontName);
 export const hasLetter = (item: TextItem) => /[a-zA-Z]/.test(item.text);
 export const hasNumber = (item: TextItem) => /[0-9]/.test(item.text);

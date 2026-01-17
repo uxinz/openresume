@@ -125,11 +125,33 @@ const SUMMARY_FEATURE_SETS: FeatureSet[] = [
 export const extractProfile = (sections: ResumeSectionToLines) => {
   const lines = sections.profile || [];
   const textItems = lines.flat();
+  const maxHeight = textItems.length
+    ? Math.max(...textItems.map((item) => item.height))
+    : 0;
+  const isLargestProfileText = (item: TextItem) =>
+    maxHeight > 0 && item.height >= maxHeight * 0.95;
+  const maxY = textItems.length
+    ? Math.max(...textItems.map((item) => item.y))
+    : 0;
+  const isTopProfileText = (item: TextItem) =>
+    maxY > 0 && item.y >= maxY - 2;
+  const nameFeatureSets: FeatureSet[] = [
+    ...NAME_FEATURE_SETS,
+    [isLargestProfileText, 3],
+    [isTopProfileText, 1],
+  ];
 
   const [name, nameScores] = getTextWithHighestFeatureScore(
     textItems,
-    NAME_FEATURE_SETS
+    nameFeatureSets
   );
+  const isNameLikeHeadline = (item: TextItem) =>
+    matchOnlyLetterSpaceOrPeriod(item) &&
+    (isLargestProfileText(item) || isTopProfileText(item));
+  const filteredSummaryItems = textItems.filter((item) => {
+    if (name && item.text.trim() === name.trim()) return false;
+    return !isNameLikeHeadline(item);
+  });
   const [email, emailScores] = getTextWithHighestFeatureScore(
     textItems,
     EMAIL_FEATURE_SETS
@@ -147,11 +169,38 @@ export const extractProfile = (sections: ResumeSectionToLines) => {
     URL_FEATURE_SETS
   );
   const [summary, summaryScores] = getTextWithHighestFeatureScore(
-    textItems,
+    filteredSummaryItems,
     SUMMARY_FEATURE_SETS,
     undefined,
     true
   );
+
+  const contactLineIndex = (() => {
+    let lastIndex = -1;
+    lines.forEach((line, index) => {
+      const hasContactInfo = line.some(
+        (item) =>
+          matchEmail(item) ||
+          matchPhone(item) ||
+          matchUrl(item) ||
+          matchUrlHttpFallback(item) ||
+          matchUrlWwwFallback(item) ||
+          matchCityAndState(item) ||
+          item.text.trim() === name.trim()
+      );
+      if (hasContactInfo) lastIndex = index;
+    });
+    return lastIndex;
+  })();
+  const summaryLinesAfterContact =
+    contactLineIndex >= 0 ? lines.slice(contactLineIndex + 1) : [];
+  const summaryFromProfileLines = summaryLinesAfterContact
+    .flat()
+    .map((item) => item.text)
+    .join(" ")
+    .trim()
+    .replace(/^profile\s*[:\-–]\s*/i, "")
+    .replace(/^profile\s+/i, "");
 
   const summaryLines = getSectionLinesByKeywords(sections, ["summary"]);
   const summarySection = summaryLines
@@ -172,7 +221,11 @@ export const extractProfile = (sections: ResumeSectionToLines) => {
       location,
       url,
       // Dedicated section takes higher precedence over profile summary
-      summary: summarySection || objectiveSection || summary,
+      summary:
+        summarySection ||
+        objectiveSection ||
+        summaryFromProfileLines ||
+        summary,
     },
     // For debugging
     profileScores: {

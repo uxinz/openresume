@@ -34,6 +34,7 @@ export const TopNavBar = () => {
           {[
             ["/resume-builder", "Builder"],
             ["/resume-parser", "Parser"],
+            ["/resume-evaluator", "Evaluator"],
           ].map(([href, text]) => (
             <Link
               key={text}
