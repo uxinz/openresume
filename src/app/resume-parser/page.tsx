@@ -1,10 +1,11 @@
 "use client";
-import { useState, useEffect } from "react";
-import { readPdf } from "lib/parse-resume-from-pdf/read-pdf";
+import { useMemo, useState, useEffect } from "react";
 import type { TextItems } from "lib/parse-resume-from-pdf/types";
 import { groupTextItemsIntoLines } from "lib/parse-resume-from-pdf/group-text-items-into-lines";
 import { groupLinesIntoSections } from "lib/parse-resume-from-pdf/group-lines-into-sections";
 import { extractResumeFromSections } from "lib/parse-resume-from-pdf/extract-resume-from-sections";
+import { parseResumeFromPdf } from "lib/parse-resume-from-pdf";
+import { readPdf } from "lib/parse-resume-from-pdf/read-pdf";
 import { ResumeDropzone } from "components/ResumeDropzone";
 import { cx } from "lib/cx";
 import { Heading, Link, Paragraph } from "components/documentation";
@@ -39,14 +40,31 @@ const defaultFileUrl = RESUME_EXAMPLES[0]["fileUrl"];
 export default function ResumeParser() {
   const [fileUrl, setFileUrl] = useState(defaultFileUrl);
   const [textItems, setTextItems] = useState<TextItems>([]);
+  const [resumeAi, setResumeAi] = useState(() =>
+    extractResumeFromSections({})
+  );
+  const [showFonts, setShowFonts] = useState(false);
+  const previewUrl = `${fileUrl}#navpanes=0`;
   const lines = groupTextItemsIntoLines(textItems || []);
   const sections = groupLinesIntoSections(lines);
   const resume = extractResumeFromSections(sections);
+  const fontStats = useMemo(() => {
+    const counts = new Map<string, number>();
+    textItems.forEach((item) => {
+      if (!item.fontName) return;
+      counts.set(item.fontName, (counts.get(item.fontName) || 0) + 1);
+    });
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 20);
+  }, [textItems]);
 
   useEffect(() => {
     async function test() {
       const textItems = await readPdf(fileUrl);
       setTextItems(textItems);
+      const resume = await parseResumeFromPdf(fileUrl);
+      setResumeAi(resume);
     }
     test();
   }, [fileUrl]);
@@ -57,7 +75,29 @@ export default function ResumeParser() {
         <div className="flex justify-center px-2 md:col-span-3 md:h-[calc(100vh-var(--top-nav-bar-height))] md:justify-end">
           <section className="mt-5 grow px-4 md:max-w-[600px] md:px-0">
             <div className="aspect-h-[9.5] aspect-w-7">
-              <iframe src={`${fileUrl}#navpanes=0`} className="h-full w-full" />
+              <object
+                data={previewUrl}
+                type="application/pdf"
+                className="h-full w-full"
+              >
+                <iframe
+                  src={previewUrl}
+                  className="h-full w-full"
+                  title="Resume preview"
+                />
+              </object>
+            </div>
+            <div className="mt-2 text-xs text-gray-500">
+              If the preview fails,{" "}
+              <a
+                className="underline underline-offset-2"
+                href={previewUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                open the PDF in a new tab
+              </a>
+              .
             </div>
           </section>
           <FlexboxSpacer maxWidth={45} className="hidden md:block" />
@@ -117,7 +157,34 @@ export default function ResumeParser() {
             <Heading level={2} className="!mt-[1.2em]">
               Resume Parsing Results
             </Heading>
-            <ResumeTable resume={resume} />
+            <ResumeTable resume={resumeAi} />
+            <div className="mt-4 rounded-md border border-gray-200 px-4 py-3 text-sm text-gray-600">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-gray-800">
+                  Debug: detected fonts
+                </span>
+                <button
+                  type="button"
+                  className="rounded-md border border-gray-300 px-3 py-1 text-xs font-semibold text-gray-700 hover:border-gray-400"
+                  onClick={() => setShowFonts((prev) => !prev)}
+                >
+                  {showFonts ? "Hide" : "Show"}
+                </button>
+              </div>
+              {showFonts && (
+                <div className="mt-3 space-y-1 text-xs text-gray-500">
+                  {fontStats.length ? (
+                    fontStats.map(([font, count]) => (
+                      <div key={font}>
+                        {font} • {count}
+                      </div>
+                    ))
+                  ) : (
+                    <div>No fonts detected yet.</div>
+                  )}
+                </div>
+              )}
+            </div>
             <ResumeParserAlgorithmArticle
               textItems={textItems}
               lines={lines}

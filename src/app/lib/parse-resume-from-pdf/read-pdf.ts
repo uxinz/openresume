@@ -1,10 +1,3 @@
-// Getting pdfjs to work is tricky. The following 3 lines would make it work
-// https://stackoverflow.com/a/63486898/7699841
-import * as pdfjs from "pdfjs-dist";
-// @ts-ignore
-import pdfjsWorker from "pdfjs-dist/build/pdf.worker.entry";
-pdfjs.GlobalWorkerOptions.workerSrc = pdfjsWorker;
-
 import type { TextItem as PdfjsTextItem } from "pdfjs-dist/types/src/display/api";
 import type { TextItem, TextItems } from "lib/parse-resume-from-pdf/types";
 
@@ -22,6 +15,15 @@ import type { TextItem, TextItems } from "lib/parse-resume-from-pdf/types";
  * }
  */
 export const readPdf = async (fileUrl: string): Promise<TextItems> => {
+  // pdfjs is browser-only; load it lazily to avoid SSR crashes.
+  const pdfjs =
+    process.env.NODE_ENV === "test"
+      ? await import("pdfjs-dist/build/pdf")
+      : await import(/* webpackIgnore: true */ "/pdfjs/pdf.mjs");
+  pdfjs.GlobalWorkerOptions.workerSrc =
+    process.env.NODE_ENV === "test"
+      ? "pdfjs-dist/build/pdf.worker.mjs"
+      : "/pdfjs/pdf.worker.mjs";
   const pdfFile = await pdfjs.getDocument(fileUrl).promise;
   let textItems: TextItems = [];
 

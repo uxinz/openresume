@@ -1,0 +1,266 @@
+openapi: 3.0.3
+info:
+  title: Resume Evaluation API
+  version: 1.0.0
+  description: Local-first contracts for resume evaluation flows.
+paths:
+  /evaluation:
+    post:
+      summary: Evaluate resume against job description
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EvaluationRequest"
+      responses:
+        "200":
+          description: Evaluation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EvaluationResult"
+  /resume/normalize:
+    post:
+      summary: Normalize resume into editable format
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NormalizeResumeRequest"
+      responses:
+        "200":
+          description: Normalized resume
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Resume"
+  /resume/image:
+    post:
+      summary: Detect or update profile image state
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImageActionRequest"
+      responses:
+        "200":
+          description: Image state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImageState"
+  /resume/sections:
+    patch:
+      summary: Update resume sections during evaluation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SectionUpdateRequest"
+      responses:
+        "200":
+          description: Updated resume
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Resume"
+components:
+  schemas:
+    EvaluationRequest:
+      type: object
+      required:
+        - resume
+        - jobDescription
+      properties:
+        resume:
+          $ref: "#/components/schemas/Resume"
+        jobDescription:
+          $ref: "#/components/schemas/JobDescription"
+        targetSkills:
+          type: array
+          items:
+            type: string
+    EvaluationResult:
+      type: object
+      properties:
+        overallScore:
+          type: integer
+          minimum: 0
+          maximum: 100
+        atsScore:
+          type: integer
+          minimum: 0
+          maximum: 100
+        band:
+          type: string
+        componentScores:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScoreComponent"
+        matchedKeywords:
+          type: array
+          items:
+            type: string
+        missingKeywords:
+          type: array
+          items:
+            type: string
+        matchedSkills:
+          type: array
+          items:
+            type: string
+        missingSkills:
+          type: array
+          items:
+            type: string
+        suggestions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Suggestion"
+    NormalizeResumeRequest:
+      type: object
+      required:
+        - fileName
+        - fileType
+        - content
+      properties:
+        fileName:
+          type: string
+        fileType:
+          type: string
+          enum: [PDF, DOC, DOCX]
+        content:
+          type: string
+          description: Base64-encoded resume content
+    ImageActionRequest:
+      type: object
+      required:
+        - resumeId
+        - action
+      properties:
+        resumeId:
+          type: string
+        action:
+          type: string
+          enum: [detect, replace, remove]
+        imageData:
+          type: string
+          description: Optional base64 image content for replacement
+    ImageState:
+      type: object
+      properties:
+        hasImage:
+          type: boolean
+    SectionUpdateRequest:
+      type: object
+      required:
+        - resumeId
+        - sectionUpdates
+      properties:
+        resumeId:
+          type: string
+        sectionUpdates:
+          type: array
+          items:
+            $ref: "#/components/schemas/SectionUpdate"
+    Resume:
+      type: object
+      properties:
+        id:
+          type: string
+        sourceType:
+          type: string
+          enum: [PDF, DOC, DOCX]
+        sections:
+          type: array
+          items:
+            $ref: "#/components/schemas/ResumeSection"
+        skills:
+          type: array
+          items:
+            $ref: "#/components/schemas/Skill"
+        languages:
+          type: array
+          items:
+            $ref: "#/components/schemas/Language"
+    ResumeSection:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+        title:
+          type: string
+        content:
+          type: array
+          items:
+            type: string
+    JobDescription:
+      type: object
+      properties:
+        text:
+          type: string
+        extractedKeywords:
+          type: array
+          items:
+            type: string
+        prioritySkills:
+          type: array
+          items:
+            $ref: "#/components/schemas/Skill"
+    ScoreComponent:
+      type: object
+      properties:
+        name:
+          type: string
+        weight:
+          type: number
+        score:
+          type: integer
+        evidence:
+          type: array
+          items:
+            type: string
+    Suggestion:
+      type: object
+      properties:
+        sectionType:
+          type: string
+        summary:
+          type: string
+        actions:
+          type: array
+          items:
+            type: string
+        example:
+          type: string
+    SectionUpdate:
+      type: object
+      properties:
+        sectionType:
+          type: string
+        content:
+          type: array
+          items:
+            type: string
+    Skill:
+      type: object
+      properties:
+        name:
+          type: string
+        category:
+          type: string
+        source:
+          type: string
+    Language:
+      type: object
+      properties:
+        name:
+          type: string
+        proficiency:
+          type: string

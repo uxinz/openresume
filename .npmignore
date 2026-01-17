@@ -1,0 +1,13 @@
+node_modules
+.next
+out
+build
+dist
+coverage
+.env*
+.git
+.vscode
+.idea
+specs
+openresume
+*.log

@@ -2,3 +2,10 @@ node_modules
 .next
 .vscode
 .git
+Dockerfile*
+.dockerignore
+coverage
+*.log*
+.env*
+dist
+build
